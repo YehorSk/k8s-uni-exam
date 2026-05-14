@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exam-apache
+  namespace: exam-savchuk
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exam-apache
+  template:
+    metadata:
+      labels:
+        app: exam-apache
+    spec:
+      initContainers:
+        - name: init-data
+          image: busybox
+          command: [ "sh", "-c", "mkdir -p /data/input /data/output && chmod 777 /data/input /data/output && echo -e 'hello world\nI am Yehor Savchuk\n test' > /data/input/data.txt" ]
+          volumeMounts:
+            - mountPath: /data
+              name: php-storage
+      containers:
+        - name: apache-php
+          image: yehorsk/php-exam:latest
+          imagePullPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: app-config
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - mountPath: /data
+              name: php-storage
+      volumes:
+        - name: php-storage
+          persistentVolumeClaim:
+            claimName: exam-pvc
+
+# kubectl exec -it -n exam-savchuk $(kubectl get pod -n exam-savchuk -l app=exam-apache -o name) -- cat /data/input/data.txt
+# kubectl exec -it -n exam-savchuk $(kubectl get pod -n exam-savchuk -l app=exam-apache -o name) -- cat /data/output/result.txt
